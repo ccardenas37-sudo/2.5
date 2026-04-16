@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Temperatura</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #64b3f4, #c2e59c);
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .container {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+        }
+        
+        h1 {
+            color: #2d3e50;
+            margin-bottom: 30px;
+        }
+        
+        .temperatura-display {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #e67e22;
+            margin: 20px 0;
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .info {
+            font-size: 1.2rem;
+            color: #34495e;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1rem;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: #2980b9;
+        }
+        
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        
+        .status {
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(189, 195, 199, 0.25);
+            border-top-color: #3498db;
+            border-radius: 50%;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        
+        .error {
+            color: #e74c3c;
+            margin-top: 10px;
+            font-size: 0.9rem;
+        }
+        
+        .api-url {
+            margin-top: 15px;
+            padding: 10px;
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        
+        .explanation {
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            padding: 15px;
+            margin-top: 20px;
+            text-align: left;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Consulta de Temperatura</h1>
+        <div class="info">Colima, México</div>
+        <div class="temperatura-display" id="temperatura">--°C</div>
+        
+        <input 
+            type="text" 
+            id="apiUrl" 
+            class="api-url" 
+            placeholder="URL de tu API o servicio proxy CORS" 
+            value="https://api.allorigins.win/raw?url=https://weather.com/es-MX/tiempo/hoy/l/5494ae521f143676e87cba7667966a9c48aee945d13a64871e758b7654b6b495">
+        
+        <button id="consultar">Consultar temperatura</button>
+        <div class="status" id="status">Presiona el botón para consultar la temperatura actual</div>
+        <div class="error" id="error"></div>
+        
+        <div class="explanation">
+            <p><strong>Nota:</strong> Estamos usando AllOrigins como proxy CORS público. Si no funciona, puedes:</p>
+            <ol>
+                <li>Probar otro servicio proxy CORS cambiando la URL</li>
+                <li>Implementar tu propio backend para evitar restricciones CORS</li>
+            </ol>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.2/axios.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const temperaturaElement = document.getElementById('temperatura');
+            const consultarButton = document.getElementById('consultar');
+            const statusElement = document.getElementById('status');
+            const errorElement = document.getElementById('error');
+            const apiUrlInput = document.getElementById('apiUrl');
+            
+            consultarButton.addEventListener('click', obtenerTemperatura);
+            
+            async function obtenerTemperatura() {
+                try {
+                    // Cambiar la apariencia mientras carga
+                    temperaturaElement.innerHTML = '<div class="loading"></div>';
+                    statusElement.textContent = 'Consultando temperatura...';
+                    errorElement.textContent = '';
+                    consultarButton.disabled = true;
+                    
+                    // Obtener la URL del input
+                    const proxyUrl = apiUrlInput.value.trim();
+                    
+                    if (!proxyUrl) {
+                        throw new Error("Por favor, introduce una URL válida de proxy CORS");
+                    }
+                    
+                    // Intentar hacer la petición a través del proxy
+                    const response = await axios.get(proxyUrl);
+                    
+                    // Si llegamos aquí, la petición fue exitosa
+                    const parser = new DOMParser();
+                    const htmlDoc = parser.parseFromString(response.data, 'text/html');
+                    
+                    // Buscar el elemento con data-testid="TemperatureValue"
+                    const tempElement = htmlDoc.querySelector('[data-testid="TemperatureValue"]');
+                    
+                    if (tempElement) {
+                        const temperatura = tempElement.textContent;
+                        temperaturaElement.textContent = temperatura;
+                        statusElement.textContent = `Última actualización: ${new Date().toLocaleTimeString()}`;
+                    } else {
+                        // Si no se encuentra con el selector data-testid, intentar encontrar por otras clases o estructuras
+                        // Esta parte puede requerir ajustes según la estructura actual de weather.com
+                        const alternativeElements = htmlDoc.querySelectorAll('.CurrentConditions--tempValue--MHmYY');
+                        if (alternativeElements && alternativeElements.length > 0) {
+                            const temperatura = alternativeElements[0].textContent;
+                            temperaturaElement.textContent = temperatura;
+                            statusElement.textContent = `Última actualización: ${new Date().toLocaleTimeString()}`;
+                        } else {
+                            throw new Error("No se encontró el elemento de temperatura en la página");
+                        }
+                    }
+                } catch (error) {
+                    console.error("Error al obtener temperatura:", error);
+                    temperaturaElement.textContent = '❌';
+                    
+                    if (error.response && error.response.status === 403) {
+                        errorElement.innerHTML = `
+                            Error 403 Forbidden: El servicio proxy ha sido bloqueado por weather.com.<br>
+                            Prueba con otro servicio proxy o implementa tu propio backend.
+                        `;
+                    } else if (error.message.includes('Network Error') || error.message.includes('CORS')) {
+                        errorElement.innerHTML = `
+                            Error CORS: No es posible hacer la petición directa.<br>
+                            Asegúrate de usar un proxy CORS válido o tu propio backend.
+                        `;
+                    } else {
+                        errorElement.textContent = `Error: ${error.message}`;
+                    }
+                    
+                    statusElement.textContent = "No se pudo obtener la temperatura";
+                } finally {
+                    consultarButton.disabled = false;
+                }
+            }
+            
+            // Si queremos intentar automáticamente al cargar la página
+            // obtenerTemperatura();
+        });
+    </script>
+</body>
+</html>
